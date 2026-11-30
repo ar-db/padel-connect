@@ -128,9 +128,3 @@ from (
 - The budget is 1,000,000,000 bytes of PostgreSQL database size. Maintenance logs a warning at 700,000,000 bytes. At 850,000,000 bytes, database triggers pause new Auth users, profiles, groups, matches, memberships, clubs, and availability inserts. Cancellations and scheduled cleanup can continue. The admission check measures size before new writes and leaves room for ongoing writes and maintenance.
 - Hourly maintenance removes up to 5,000 completed Cron runs older than seven days for this app’s jobs. The setup records their job IDs so retention continues if delivery is later unscheduled.
 - Check the `padel-purge-started-matches` and `padel-capacity-maintenance` jobs in Supabase Cron and watch for capacity messages in PostgreSQL logs. Set up external alerts for missed runs and provider disk usage if you need active notifications. The database budget measures PostgreSQL tables and indexes. Provider disk usage also includes WAL and system files. Deletion allows PostgreSQL to reuse space over time, so a cleanup run may leave the measured size above the admission threshold.
-
-## Comparing court prices when a match fills
-
-An upcoming 4/4 match with no confirmed court shows a **Compare courts on Playtomic** link. The full-match email also includes the link. Use the date, Málaga time and duration shown to search around Málaga and compare the full court price before booking. The link targets Playtomic’s mobile availability screen. Enter the area and time in Playtomic and compare the total prices there. Mobile opening depends on the installed app and OS link settings.
-
-Publish the frontend and redeploy the existing `padel-notifications` function for the email copy. This flow uses the existing full-match trigger and needs no new database migration or API credentials.
