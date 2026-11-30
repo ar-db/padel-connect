@@ -1,5 +1,8 @@
-supabase/
 *.sql
-**/*.sql
-supabase/**
-supabase/*
+/supabase/*
+# !/supabase/2-court-suggestions.sql
+# !/supabase/functions/
+# /supabase/functions/*
+# !/supabase/functions/padel-notifications/
+# /supabase/functions/padel-notifications/*
+# !/supabase/functions/padel-notifications/*.ts

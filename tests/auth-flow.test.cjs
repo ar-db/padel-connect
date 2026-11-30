@@ -89,6 +89,11 @@ async function boot({session,profile,groups=[],matches=[],clubs=[],confirmDelete
  const yesterday={...match,id:'old',location:'Old club',match_date:'2026-11-30'};
  r=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[yesterday,...expiryMatches,next],now:'2026-12-01T16:59:59Z'});
  assert.doesNotMatch(r.get('match-list').innerHTML,/Old club/);assert.equal((r.get('match-list').innerHTML.match(/class="match-card"/g)||[]).length,6);
+ assert.equal(r.get('match-list').innerHTML.split('Compare courts on Playtomic').length-1,1);
+ assert.match(r.get('match-list').innerHTML,/https:\/\/app\.playtomic\.com\/availability/);
+ const bookedFull={...expiryMatches[4],court_booked:true};
+ const bookedView=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[bookedFull],now:'2026-12-01T16:59:59Z'});
+ assert.doesNotMatch(bookedView.get('match-list').innerHTML,/Compare courts on Playtomic/);
  r.setOffline(true);r.setClock('2026-12-01T17:00:00Z');await r.tick(15_000);assert.doesNotMatch(r.get('match-list').innerHTML,/Expiry [0-4]/);assert.match(r.get('match-list').innerHTML,/Future club/);
  r.setOffline(false);await r.tick();assert.doesNotMatch(r.get('match-list').innerHTML,/Expiry [0-4]/); // stale server results cannot resurrect expired cards
  r.setClock('2026-12-01T17:30:00Z');await r.resume();assert.match(r.get('match-list').innerHTML,/No upcoming matches/);

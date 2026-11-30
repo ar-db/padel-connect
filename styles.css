@@ -271,3 +271,7 @@ body{font-family:"DM Sans",system-ui,sans-serif}
 .court-toggle:hover:not(:disabled) .court-chip{border-color:#246341}
 .court-toggle:focus-visible{outline:2px solid #246341;outline-offset:2px}
 .court-toggle:disabled{opacity:.6;cursor:wait}
+
+.court-search{margin:12px 0;padding:10px 12px;border-radius:8px;background:#edf5ee;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.court-search p{margin:6px 0}
+.court-search a{color:#174b35;text-decoration:underline}
