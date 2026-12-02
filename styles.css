@@ -271,3 +271,6 @@ body{font-family:"DM Sans",system-ui,sans-serif}
 .court-toggle:hover:not(:disabled) .court-chip{border-color:#246341}
 .court-toggle:focus-visible{outline:2px solid #246341;outline-offset:2px}
 .court-toggle:disabled{opacity:.6;cursor:wait}
+
+.add-player-slot{display:grid;gap:4px;font-size:12px;font-weight:700}
+.add-player{width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:500 16px "DM Sans",system-ui,sans-serif}

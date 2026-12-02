@@ -1,17 +1,22 @@
 // Lightweight mock smoke tests. No live Supabase calls.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
-async function boot({session,profile,groups=[],matches=[],clubs=[],confirmDelete=true,deleteError=null,email="first@example.com",userId="user-1",pending=null,rawProfile=false,registrationName="Registered Player",registrationProfile=null,now="2026-11-25T20:00:00Z"}){
+async function boot({session,profile,groups=[],matches=[],members=[],clubs=[],confirmDelete=true,deleteError=null,email="first@example.com",userId="user-1",pending=null,rawProfile=false,registrationName="Registered Player",registrationProfile=null,now="2026-11-25T20:00:00Z"}){
  const nodes=new Map(),calls=[],requests=[],storage=new Map(),confirmations=[];let activeGroups=[...groups],removed=false,offline=false,clock=Date.parse(now),visibility,focus;const intervals=new Map();let revision=1;
  class TestDate extends Date {constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
  const element=()=>({classList:{hidden:false,toggle(k,v){if(k==='hidden')this.hidden=v;},add(k){if(k==='hidden')this.hidden=true;},remove(k){if(k==='hidden')this.hidden=false;}},textContent:'',innerHTML:'',value:'',style:{},querySelectorAll:()=>[],reset(){},click(){}});
- const get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+ const addPlayerSelect={dataset:{index:'0',slot:'2'},value:''};
+ const get=id=>{if(!nodes.has(id)){
+   const node=element();
+   if(id==='match-list')node.querySelectorAll=selector=>selector==='.add-player'&&node.innerHTML.includes('class="add-player"')?[addPlayerSelect]:[];
+   nodes.set(id,node);
+ }return nodes.get(id);};
  let user={id:userId,email,email_confirmed_at:'2026-01-01',is_anonymous:false};
  let authCallback; if(pending)storage.set("padel_pending_email_verification",JSON.stringify({email:pending,at:clock}));
  let savedProfile=profile&&!rawProfile?{user_id:user.id,email:user.email,...profile}:profile;
- const client={auth:{getSession:async()=>({data:{session:session?{user}:null}}),getUser:async()=>({data:{user}}),onAuthStateChange(fn){authCallback=fn;}},rpc:async(fn,args)=>{calls.push(fn);requests.push({fn,args});if(fn==='register_my_padel_profile'){if(args.p_expected_email!==user.email||args.p_expected_user_id!==user.id)return {error:new Error('Account changed')};savedProfile=savedProfile||registrationProfile||{user_id:user.id,email:user.email,display_name:registrationName};return {data:savedProfile};}if(fn==='delete_padel_group'){if(deleteError)return {error:new Error(deleteError)};activeGroups=activeGroups.filter(g=>g.group_id!==args.p_group_id);return {data:null};}if(offline&&fn==='get_padel_board')return {error:new Error('Offline')};if(removed&&fn==='get_padel_board')return {error:new Error('You are not a member of this group')};return {data:({get_my_padel_profile:savedProfile,get_my_padel_groups:activeGroups,get_my_padel_group:groups[0],get_padel_board:{matches,revision,dashboard:args?.p_known_revision===revision?null:{members:[],clubs}}})[fn]};}};
+ const client={auth:{getSession:async()=>({data:{session:session?{user}:null}}),getUser:async()=>({data:{user}}),onAuthStateChange(fn){authCallback=fn;}},rpc:async(fn,args)=>{calls.push(fn);requests.push({fn,args});if(fn==='register_my_padel_profile'){if(args.p_expected_email!==user.email||args.p_expected_user_id!==user.id)return {error:new Error('Account changed')};savedProfile=savedProfile||registrationProfile||{user_id:user.id,email:user.email,display_name:registrationName};return {data:savedProfile};}if(fn==='delete_padel_group'){if(deleteError)return {error:new Error(deleteError)};activeGroups=activeGroups.filter(g=>g.group_id!==args.p_group_id);return {data:null};}if(offline&&fn==='get_padel_board')return {error:new Error('Offline')};if(removed&&fn==='get_padel_board')return {error:new Error('You are not a member of this group')};return {data:({get_my_padel_profile:savedProfile,get_my_padel_groups:activeGroups,get_my_padel_group:groups[0],get_padel_board:{matches,revision,dashboard:args?.p_known_revision===revision?null:{members,clubs}}})[fn]};}};
  const ctx={window:{addEventListener:(event,fn)=>{if(event==='focus')focus=fn;},PADEL_CONFIG:{SUPABASE_URL:'https://pkyiwwolgtdqvekgndyt.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_dT6lsQRphpUtxGelUpF1Ow_0Mu19oAP'},supabase:{createClient:()=>client}},document:{addEventListener:(event,fn)=>{if(event==='visibilitychange')visibility=fn;},getElementById:get,querySelectorAll:()=>[],querySelector:()=>element()},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{search:'',href:'https://ar-db.github.io/padel-connect/'},history:{replaceState(){}},URL,URLSearchParams,Intl,Date:TestDate,console:{...console,error(){},warn(){}},confirm:msg=>{confirmations.push(msg);return confirmDelete;},setTimeout:(fn,delay)=>delay===0?setTimeout(fn,0):0,clearTimeout(){},setInterval:(fn,delay)=>{intervals.set(delay,fn);return delay;},clearInterval:id=>intervals.delete(id)};
- vm.runInNewContext(source,ctx);await new Promise(r=>setImmediate(r));return {get,calls,requests,confirmations,storage,setClock(value){clock=Date.parse(value);},setOffline(value){offline=value;},addClub(club){clubs.push(club);revision++;},setHidden(value){ctx.document.hidden=value;},async tick(delay=60_000){intervals.get(delay)();await new Promise(r=>setImmediate(r));},async resume(){visibility();await new Promise(r=>setImmediate(r));},async focus(){focus();await new Promise(r=>setImmediate(r));},async switchAccount(next,profile){user=next;savedProfile=profile;authCallback("SIGNED_IN",{user});await new Promise(r=>setTimeout(r,20));},removeExternally(){removed=true;activeGroups=[];}};
+ vm.runInNewContext(source,ctx);await new Promise(r=>setImmediate(r));return {get,addPlayerSelect,calls,requests,confirmations,storage,setClock(value){clock=Date.parse(value);},setOffline(value){offline=value;},addClub(club){clubs.push(club);revision++;},setHidden(value){ctx.document.hidden=value;},async tick(delay=60_000){intervals.get(delay)();await new Promise(r=>setImmediate(r));},async resume(){visibility();await new Promise(r=>setImmediate(r));},async focus(){focus();await new Promise(r=>setImmediate(r));},async switchAccount(next,profile){user=next;savedProfile=profile;authCallback("SIGNED_IN",{user});await new Promise(r=>setTimeout(r,20));},removeExternally(){removed=true;activeGroups=[];}};
 }
 (async()=>{
  let r=await boot({session:false});assert.equal(r.get('auth-panel').classList.hidden,false);assert.deepEqual(r.calls,[]);
@@ -22,6 +27,24 @@ async function boot({session,profile,groups=[],matches=[],clubs=[],confirmDelete
  const group={group_id:'g',group_name:'Crew',invite_code:'CODE',member_id:'m',display_name:'Creator',is_admin:true};
  r=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[match]});
  assert.equal(r.requests.at(-1).args.p_known_revision,null);
+ const members=[{id:'m',display_name:'Creator'},{id:'other',display_name:'Alex & Sam'}];
+ const picker=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[match],members});
+ assert.match(picker.get('match-list').innerHTML,/class="add-player" data-index="0" data-slot="2"/);
+ assert.match(picker.get('match-list').innerHTML,/<option value="other">Alex &amp; Sam<\/option>/);
+ assert.doesNotMatch(picker.get('match-list').innerHTML,/<option value="m">/);
+ picker.addPlayerSelect.value='other';
+ picker.addPlayerSelect.onchange();
+ await new Promise(resolve=>setImmediate(resolve));
+ const addRequest=picker.requests.find(request=>request.fn==='change_padel_match_player');
+ assert.equal(addRequest.args.p_action,'join');
+ assert.equal(addRequest.args.p_match_id,match.id);
+ assert.equal(addRequest.args.p_slot,2);
+ assert.equal(addRequest.args.p_member_id,'other');
+ for(const overrides of [{can_manage:false},{registration_closed:true}]){
+   const viewer=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[{...match,...overrides}],members});
+   assert.doesNotMatch(viewer.get('match-list').innerHTML,/class="add-player"/);
+ }
+
  r.calls.length=0;
  await r.tick(15_000);
  assert.deepEqual(r.calls,[]);

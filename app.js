@@ -6,7 +6,7 @@
   const isAnyClub=value=>String(value??'').trim().toLowerCase()==='any';
   const locationValue=value=>isAnyClub(value)?'Any':value.trim();
   const locationLabel=value=>isAnyClub(value)?'Any · Club to be decided':value;
-  const state={client:null,user:null,profile:null,group:null,member:null,matches:[],clubs:[],dashboardRevision:null,editing:null,refreshing:null,route:0,refreshTimer:null,expiryTimer:null};
+  const state={client:null,user:null,profile:null,group:null,member:null,matches:[],members:[],clubs:[],dashboardRevision:null,editing:null,refreshing:null,route:0,refreshTimer:null,expiryTimer:null};
   // Match date and start time are stored as Málaga wall-clock values, not UTC.
   const madridClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
   function madridNow(){const p=Object.fromEntries(madridClock.formatToParts(new Date()).map(({type,value})=>[type,value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;}
@@ -25,7 +25,7 @@
   function pendingEmail(){try{const p=JSON.parse(localStorage.getItem(pendingKey)||'null');if(p&&Date.now()-p.at<3600000)return p.email;}catch{}localStorage.removeItem(pendingKey);return null;}
   function checkProfile(profile,user){if(!profile||profile.user_id!==user.id||normalizeEmail(profile.email)!==normalizeEmail(user.email))throw new Error('Profile identity mismatch. Sign out and verify the correct email.');return profile;}
   const storedKey=()=>`padel_group_id:${state.user?.id}`;
-  function stopGroup(){clearInterval(state.refreshTimer);clearInterval(state.expiryTimer);state.refreshTimer=null;state.expiryTimer=null;state.group=null;state.member=null;state.matches=[];state.clubs=[];state.dashboardRevision=null;state.editing=null;}
+  function stopGroup(){clearInterval(state.refreshTimer);clearInterval(state.expiryTimer);state.refreshTimer=null;state.expiryTimer=null;state.group=null;state.member=null;state.matches=[];state.members=[];state.clubs=[];state.dashboardRevision=null;state.editing=null;}
   function showAuth(linking=false){panel('auth-panel');$('auth-heading').innerHTML=linking?'Keep your existing<br><span>player identity.</span>':'Sign in with<br><span>your email.</span>';$('auth-description').textContent=linking?'Link an email to the existing player on this browser to preserve groups and admin rights. To register a different person, sign out first.':'Enter your email and we’ll send a secure sign-in link. No password required.';$('email-form').classList.remove('hidden');$('email-sent-panel').classList.add('hidden');status(linking?'Secure your account':'Email verification required');}
   // Supabase returns the email link's verified session. Never trust a browser-only verified flag.
   async function authenticate(session){
@@ -128,7 +128,8 @@
   }
   function renderDashboard(dashboard){
     state.clubs=dashboard.clubs||[];
-    renderCrew(dashboard.members||[]);
+    state.members=dashboard.members||[];
+    renderCrew(state.members);
     $('match-clubs').innerHTML='<option value="Any">Club to be decided</option>'+state.clubs.filter(c=>!isAnyClub(c.name)).map(c=>`<option value="${esc(c.name)}">${esc(c.area||'')}</option>`).join('');
     $('club-list').innerHTML=state.clubs.map(c=>`<span class="club-pill">${esc(c.name)}${c.area?`<small>· ${esc(c.area)}</small>`:''}</span>`).join('')||'<span class="muted">No saved clubs yet.</span>';
   }
@@ -147,10 +148,14 @@
       };
       const label=players.length===4?'4/4 · Full':m.registration_closed?`${players.length}/4 · Closed`:`${players.length}/4 · ${4-players.length} ${4-players.length===1?'spot':'spots'} left`;
       const playerControls=players.filter(p=>m.can_manage||p.member_id===state.member.id).map(p=>`<div class="player-management"><div class="managed-player"><strong>${esc(p.display_name)}</strong><small>${teamName(p.slot)}</small></div><button type="button" class="secondary-button player-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${p.member_id===state.member.id?'Leave match':'Remove '+esc(p.display_name)}">${p.member_id===state.member.id?'Leave':'Remove'}</button>${empty.length&&(!m.registration_closed||m.can_manage)?`<select class="move-player" aria-label="Move ${esc(p.display_name)}" data-index="${i}" data-player="${esc(p.member_id)}"><option value="">Move to…</option>${empty.map(n=>`<option value="${n}">${teamName(n)}</option>`).join('')}</select>`:''}</div>`).join('');
+      const available=m.can_manage&&!m.registration_closed&&empty.length
+        ?state.members.filter(member=>member.id!==state.member.id&&!players.some(player=>player.member_id===member.id))
+        :[];
+      const addControls=available.length?empty.map(n=>`<label class="add-player-slot">${teamName(n)}<select class="add-player" data-index="${i}" data-slot="${n}"><option value="">Add player…</option>${available.map(member=>`<option value="${esc(member.id)}">${esc(member.display_name)}</option>`).join('')}</select></label>`).join(''):'';
       const management=m.can_manage?`<div class="match-management"><button type="button" class="secondary-button" data-act="edit" data-index="${i}">Edit match</button><button type="button" class="secondary-button" data-act="${m.registration_closed?'open':'close'}" data-index="${i}">${m.registration_closed?'Reopen':'Close sign-up'}</button><button type="button" class="remove-member-button" data-act="cancel" data-index="${i}">Cancel match</button></div>`:'';
       const booked=m.court_booked===true&&!isAnyClub(m.location);
       const courtControl=m.can_manage&&!isAnyClub(m.location)?`<button type="button" class="court-toggle ${booked?'is-booked':''}" data-act="court" data-index="${i}" aria-label="Court booked at ${esc(m.location)}" aria-pressed="${booked}" title="${booked?'Clear court confirmation':'Confirm court booking and notify players'}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':'Mark booked'}</span></button>`:`<span class="court-readonly ${booked?'is-booked':''}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':isAnyClub(m.location)?'Club pending':'Not booked'}</span></span>`;
-      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${playerControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${playerControls}${management}</div></details>`:''}</div></article>`;
+      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${playerControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${addControls}${playerControls}${management}</div></details>`:''}</div></article>`;
     }).join('')||'<div class="empty-matches"><strong>No upcoming matches</strong><p>Create a new match for your crew.</p></div>';
     // Keep open controls and keyboard focus intact on unchanged polling responses.
     const signature=html.replace(/(<details class="match-options" data-match="[^"]*") open>/g,'$1>');
@@ -158,6 +163,14 @@
     list.renderSignature=signature;
     list.innerHTML=html;
     $('match-list').querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const m=state.matches[Number(b.dataset.index)];if(!m)return;if(!isUpcoming(m)){pruneExpiredMatches();toast('This match has already started.');return;}if(b.dataset.act==='share'){share(matchMessage(m));return;}if(b.dataset.act==='edit'){editMatch(m);return;}run(b,()=>matchAction(m,b.dataset.act,Number(b.dataset.slot)||null,b.dataset.player||null));});
+    list.querySelectorAll('.add-player').forEach(select=>select.onchange=()=>{
+      const member=select.value,match=state.matches[Number(select.dataset.index)];
+      if(!member||!match)return;
+      run(select,async()=>{
+        try{await matchAction(match,'join',Number(select.dataset.slot),member);}
+        finally{select.value='';}
+      });
+    });
     $('match-list').querySelectorAll('.move-player').forEach(s=>s.onchange=()=>{if(!s.value)return;const m=state.matches[Number(s.dataset.index)];if(m){const slot=Number(s.value);run(s,async()=>{try{await matchAction(m,'move',slot,s.dataset.player);}finally{s.value='';}});}});
   }
   async function matchAction(m,act,slot,member){
