@@ -289,3 +289,7 @@ body{font-family:"DM Sans",system-ui,sans-serif}
 .slot-remove:disabled{opacity:.55;cursor:wait}
 .slot-remove:focus-visible,.add-player:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 @media(max-width:600px){.add-player{font-size:16px}}
+.drag-player{cursor:grab;touch-action:none;user-select:none}
+.drag-source .drag-player{cursor:grabbing}
+.match-teams .drag-source{opacity:.55}
+.match-teams .drag-target{outline:2px solid var(--green);outline-offset:-2px;background:#dceee0}

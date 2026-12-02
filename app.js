@@ -153,18 +153,18 @@
           const remove=m.can_manage||own
             ?`<button type="button" class="slot-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${own?'Leave match':'Remove '+esc(p.display_name)}"><span class="slot-remove-icon" aria-hidden="true"><span class="slot-remove-mark"></span></span></button>`
             :'';
-          return `<div class="match-player occupied" aria-label="${teamName(n)}: ${esc(p.display_name)}${own?', you':''}"><span class="avatar" aria-hidden="true">${esc(p.display_name.slice(0,2).toUpperCase())}</span><strong>${esc(p.display_name)}</strong>${own?'<small class="you-label">You</small>':''}${remove}</div>`;
+          return `<div class="match-player occupied" data-position="${n}" aria-label="${teamName(n)}: ${esc(p.display_name)}${own?', you':''}"><span class="avatar" aria-hidden="true">${esc(p.display_name.slice(0,2).toUpperCase())}</span><strong${m.can_manage||own&&!m.registration_closed?' class="drag-player"':''}>${esc(p.display_name)}</strong>${own?'<small class="you-label">You</small>':''}${remove}</div>`;
         }
-        if(addOptions)return `<select class="add-player" data-index="${i}" data-slot="${n}" aria-label="Add player · ${teamName(n)}"><option value="">+ Add player</option>${addOptions}</select>`;
+        if(addOptions)return `<select class="add-player" data-position="${n}" data-index="${i}" data-slot="${n}" aria-label="Add player · ${teamName(n)}"><option value="">+ Add player</option>${addOptions}</select>`;
         const text=m.registration_closed?'Closed':me?'Open spot':'Join';
-        return `<button type="button" class="match-player vacant" data-act="join" data-index="${i}" data-slot="${n}" aria-label="${text} · ${teamName(n)}" ${me||m.registration_closed?'disabled':''}><span class="empty-avatar" aria-hidden="true">${m.registration_closed?'–':'+'}</span><strong>${text}</strong><small aria-hidden="true">${n%2?1:2}</small></button>`;
+        return `<button type="button" class="match-player vacant" data-position="${n}" data-act="join" data-index="${i}" data-slot="${n}" aria-label="${text} · ${teamName(n)}" ${me||m.registration_closed?'disabled':''}><span class="empty-avatar" aria-hidden="true">${m.registration_closed?'–':'+'}</span><strong>${text}</strong><small aria-hidden="true">${n%2?1:2}</small></button>`;
       };
       const label=players.length===4?'4/4 · Full':m.registration_closed?`${players.length}/4 · Closed`:`${players.length}/4 · ${4-players.length} ${4-players.length===1?'spot':'spots'} left`;
-      const moveControls=empty.length?players.filter(p=>m.can_manage||(!m.registration_closed&&p.member_id===state.member.id)).map(p=>`<div class="player-management"><div class="managed-player"><strong>${esc(p.display_name)}</strong><small>${teamName(p.slot)}</small></div><select class="move-player" aria-label="Move ${esc(p.display_name)}" data-index="${i}" data-player="${esc(p.member_id)}"><option value="">Move to…</option>${empty.map(n=>`<option value="${n}">${teamName(n)}</option>`).join('')}</select></div>`).join(''):'';
+      const moveControls=players.filter(p=>m.can_manage||(!m.registration_closed&&empty.length&&p.member_id===state.member.id)).map(p=>`<div class="player-management"><div class="managed-player"><strong>${esc(p.display_name)}</strong><small>${teamName(p.slot)}</small></div><select class="move-player" aria-label="Move ${esc(p.display_name)}" data-index="${i}" data-player="${esc(p.member_id)}"><option value="">Move to…</option>${[1,2,3,4].filter(n=>n!==p.slot&&(m.can_manage||empty.includes(n))).map(n=>`<option value="${n}">${empty.includes(n)?teamName(n):'Swap with '+esc(players.find(other=>other.slot===n).display_name)}</option>`).join('')}</select></div>`).join('');
       const management=m.can_manage?`<div class="match-management"><button type="button" class="secondary-button" data-act="edit" data-index="${i}">Edit match</button><button type="button" class="secondary-button" data-act="${m.registration_closed?'open':'close'}" data-index="${i}">${m.registration_closed?'Reopen':'Close sign-up'}</button><button type="button" class="remove-member-button" data-act="cancel" data-index="${i}">Cancel match</button></div>`:'';
       const booked=m.court_booked===true&&!isAnyClub(m.location);
       const courtControl=m.can_manage&&!isAnyClub(m.location)?`<button type="button" class="court-toggle ${booked?'is-booked':''}" data-act="court" data-index="${i}" aria-label="Court booked at ${esc(m.location)}" aria-pressed="${booked}" title="${booked?'Clear court confirmation':'Confirm court booking and notify players'}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':'Mark booked'}</span></button>`:`<span class="court-readonly ${booked?'is-booked':''}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':isAnyClub(m.location)?'Club pending':'Not booked'}</span></span>`;
-      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${moveControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${moveControls}${management}</div></details>`:''}</div></article>`;
+      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams" data-index="${i}"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${moveControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${moveControls}${management}</div></details>`:''}</div></article>`;
     }).join('')||'<div class="empty-matches"><strong>No upcoming matches</strong><p>Create a new match for your crew.</p></div>';
     // Keep open controls and keyboard focus intact on unchanged polling responses.
     const signature=html.replace(/(<details class="match-options" data-match="[^"]*") open>/g,'$1>');
@@ -180,7 +180,61 @@
         finally{select.value='';}
       });
     });
-    $('match-list').querySelectorAll('.move-player').forEach(s=>s.onchange=()=>{if(!s.value)return;const m=state.matches[Number(s.dataset.index)];if(m){const slot=Number(s.value);run(s,async()=>{try{await matchAction(m,'move',slot,s.dataset.player);}finally{s.value='';}});}});
+    list.querySelectorAll('.match-teams').forEach(bindPlayerDrag);
+    list.querySelectorAll('.move-player').forEach(s=>s.onchange=()=>{if(!s.value)return;const m=state.matches[Number(s.dataset.index)];if(m){const slot=Number(s.value);run(s,async()=>{try{await switchPlayer(m,s.dataset.player,slot);}finally{s.value='';}});}});
+  }
+  function bindPlayerDrag(board){
+    let drag;
+    const targetAt=event=>{
+      const slot=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-position]');
+      if(!board.contains(slot)||slot===drag.source)return null;
+      if(slot.classList.contains('occupied')&&!drag.match.can_manage)return null;
+      return slot;
+    };
+    const finish=()=>{
+      drag.source.classList.remove('drag-source');
+      drag.target?.classList.remove('drag-target');
+      drag=null;
+    };
+    board.onpointerdown=event=>{
+      const handle=event.target.closest('.drag-player');
+      if(!handle||event.button!==0||drag)return;
+      const match=state.matches[Number(board.dataset.index)],source=handle.closest('[data-position]');
+      const player=match?.players?.find(p=>p.slot===Number(source.dataset.position));
+      if(!player)return;
+      drag={id:event.pointerId,match,source,player,x:event.clientX,y:event.clientY,target:null,active:false};
+      board.setPointerCapture(event.pointerId);
+    };
+    board.onpointermove=event=>{
+      if(drag?.id!==event.pointerId)return;
+      if(!drag.active&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
+      drag.active=true;
+      drag.source.classList.add('drag-source');
+      drag.target?.classList.remove('drag-target');
+      drag.target=targetAt(event);
+      drag.target?.classList.add('drag-target');
+    };
+    board.onpointerup=event=>{
+      if(drag?.id!==event.pointerId)return;
+      const {match,player}=drag,target=drag.active&&targetAt(event);
+      finish();
+      if(target)run(null,()=>switchPlayer(match,player.member_id,Number(target.dataset.position)));
+    };
+    board.onlostpointercapture=event=>{if(drag?.id===event.pointerId)finish();};
+  }
+  async function switchPlayer(match,member,slot){
+    const from=match.players.find(player=>player.member_id===member);
+    const to=match.players.find(player=>player.slot===slot);
+    if(!from||from.slot===slot)return;
+    if(!to)return matchAction(match,'move',slot,member);
+    if(!match.can_manage||!isUpcoming(match))return;
+    try{
+      await rpc('swap_padel_match_players',{
+        p_group_id:state.group.id,p_match_id:match.id,p_member_id:member,p_from_slot:from.slot,
+        p_other_member_id:to.member_id,p_to_slot:slot
+      });
+      toast('Players switched.');
+    }finally{await refresh();}
   }
   async function matchAction(m,act,slot,member){
     if(!isUpcoming(m)){pruneExpiredMatches();throw new Error('This match has already started.');}

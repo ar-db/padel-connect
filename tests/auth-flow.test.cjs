@@ -34,7 +34,7 @@ async function boot({session,profile,groups=[],matches=[],members=[],clubs=[],co
  assert.equal(r.requests.at(-1).args.p_known_revision,null);
  const members=[{id:'m',display_name:'Creator'},{id:'other',display_name:'Alex & Sam'}];
  const picker=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[match],members});
- assert.match(picker.get('match-list').innerHTML,/class="add-player" data-index="0" data-slot="2"/);
+ assert.match(picker.get('match-list').innerHTML,/class="add-player" data-position="2" data-index="0" data-slot="2"/);
  assert.match(picker.get('match-list').innerHTML,/<option value="other">Alex &amp; Sam<\/option>/);
  assert.doesNotMatch(picker.get('match-list').innerHTML,/<option value="m">/);
  picker.addPlayerSelect.value='other';
