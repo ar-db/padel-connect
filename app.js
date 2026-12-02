@@ -151,7 +151,7 @@
         if(p){
           const own=p.member_id===state.member.id;
           const remove=m.can_manage||own
-            ?`<button type="button" class="slot-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${own?'Leave match':'Remove '+esc(p.display_name)}"><span aria-hidden="true"></span></button>`
+            ?`<button type="button" class="slot-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${own?'Leave match':'Remove '+esc(p.display_name)}"><span class="slot-remove-icon" aria-hidden="true"><span class="slot-remove-mark"></span></span></button>`
             :'';
           return `<div class="match-player occupied" aria-label="${teamName(n)}: ${esc(p.display_name)}${own?', you':''}"><span class="avatar" aria-hidden="true">${esc(p.display_name.slice(0,2).toUpperCase())}</span><strong>${esc(p.display_name)}</strong>${own?'<small class="you-label">You</small>':''}${remove}</div>`;
         }

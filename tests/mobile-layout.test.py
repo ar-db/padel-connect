@@ -30,8 +30,18 @@ with sync_playwright() as pw:
         assert page.locator('.match-card').first.bounding_box()['height']<310, width
         assert page.locator('.match-player.vacant:not(:disabled)').count()==3
         assert page.locator('.add-player').count()==3
-        assert page.locator('.slot-remove').count()==1
-        assert page.locator('.slot-remove').bounding_box()['height']>=44
+        remove=page.get_by_role('button',name='Leave match')
+        assert remove.count()==1
+        hit_area=remove.bounding_box()
+        badge=remove.locator('.slot-remove-icon').bounding_box()
+        minus=remove.locator('.slot-remove-mark').bounding_box()
+        assert hit_area['height']>=44
+        assert (badge['width'],badge['height'])==(22,22)
+        assert (minus['width'],minus['height'])==(10,2)
+        for outer,inner in ((hit_area,badge),(badge,minus)):
+            assert abs((outer['x']+outer['width']/2)-(inner['x']+inner['width']/2))<=0.5, width
+            assert abs((outer['y']+outer['height']/2)-(inner['y']+inner['height']/2))<=0.5, width
+        assert remove.evaluate("(button) => Math.abs(button.getBoundingClientRect().top + button.offsetHeight / 2 - (button.parentElement.getBoundingClientRect().top + button.parentElement.offsetHeight / 2)) <= 1"), width
         if width<=600:
             assert not page.locator('#match-form').is_visible()
             assert not page.locator('#hero').is_visible()
