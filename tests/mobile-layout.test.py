@@ -25,10 +25,13 @@ with sync_playwright() as pw:
         assert page.locator('.match-card').count()==2
         assert not page.locator('#hero').is_visible()
         assert not page.locator('[data-act=edit]').first.is_visible()
-        for slot in page.locator('.match-player').all():
+        for slot in page.locator('.match-player, .add-player').all():
             box=slot.bounding_box();assert box['height']>=44 and box['width']>=90, (width,box)
         assert page.locator('.match-card').first.bounding_box()['height']<310, width
         assert page.locator('.match-player.vacant:not(:disabled)').count()==3
+        assert page.locator('.add-player').count()==3
+        assert page.locator('.slot-remove').count()==1
+        assert page.locator('.slot-remove').bounding_box()['height']>=44
         if width<=600:
             assert not page.locator('#match-form').is_visible()
             assert not page.locator('#hero').is_visible()
@@ -56,7 +59,9 @@ with sync_playwright() as pw:
             page.locator('.match-options summary').first.click();assert page.locator('.move-player').first.is_visible()
             page.locator('.move-player').first.select_option('2')
             page.wait_for_function("window.rpcCalls.some(c=>c.fn==='change_padel_match_player' && c.args.p_action==='move' && c.args.p_slot===2)")
-            page.locator('[data-act=leave]').first.click()
+            page.locator('.add-player[data-slot="2"]').select_option('other')
+            page.wait_for_function("window.rpcCalls.some(c=>c.fn==='change_padel_match_player' && c.args.p_action==='join' && c.args.p_slot===2 && c.args.p_member_id==='other')")
+            page.locator('.slot-remove').click()
             page.wait_for_function("window.rpcCalls.some(c=>c.fn==='change_padel_match_player' && c.args.p_action==='leave')")
             page.locator('.match-player.vacant:not(:disabled)').first.click()
             page.wait_for_function("window.rpcCalls.some(c=>c.fn==='change_padel_match_player' && c.args.p_action==='join' && c.args.p_match_id==='match-2')")

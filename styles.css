@@ -272,8 +272,11 @@ body{font-family:"DM Sans",system-ui,sans-serif}
 
 .add-player{width:100%;min-width:0;min-height:44px;padding:4px 5px;border:1px dashed var(--line);border-radius:7px;background:#f8faf7;color:var(--green);font:600 13px "DM Sans",system-ui,sans-serif;cursor:pointer}
 .match-player.occupied:has(.slot-remove){padding-block:0;padding-inline-end:0}
-.slot-remove{margin-inline-start:auto;flex:none;display:grid;place-items:center;min-width:32px;min-height:44px;padding:0 4px;border:0;border-radius:6px;background:transparent;color:#9a453c;cursor:pointer}
-.slot-remove span{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font:700 16px/1 system-ui,sans-serif}
-.slot-remove:hover:not(:disabled) span{background:#fbe9e6}
+.slot-remove{margin-inline-start:auto;flex:none;display:grid;place-items:center;min-width:32px;min-height:44px;padding:0 4px;border:0;border-radius:6px;background:transparent;color:#436652;cursor:pointer}
+.slot-remove span{display:grid;place-items:center;width:22px;height:20px;border-radius:6px;background:#dfece2}
+.slot-remove span::before{content:"";width:9px;height:2px;border-radius:2px;background:currentColor}
+.slot-remove:hover:not(:disabled),.slot-remove:focus-visible{color:#8e3f36}
+.slot-remove:hover:not(:disabled) span,.slot-remove:focus-visible span{background:#f5e3df}
+.slot-remove:disabled{opacity:.55;cursor:wait}
 .slot-remove:focus-visible,.add-player:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 @media(max-width:600px){.add-player{font-size:16px}}
