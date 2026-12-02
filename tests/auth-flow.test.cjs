@@ -6,9 +6,14 @@ async function boot({session,profile,groups=[],matches=[],members=[],clubs=[],co
  class TestDate extends Date {constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
  const element=()=>({classList:{hidden:false,toggle(k,v){if(k==='hidden')this.hidden=v;},add(k){if(k==='hidden')this.hidden=true;},remove(k){if(k==='hidden')this.hidden=false;}},textContent:'',innerHTML:'',value:'',style:{},querySelectorAll:()=>[],reset(){},click(){}});
  const addPlayerSelect={dataset:{index:'0',slot:'2'},value:''};
+ const removePlayerButton={dataset:{index:'0',act:'leave',player:'other'}};
  const get=id=>{if(!nodes.has(id)){
    const node=element();
-   if(id==='match-list')node.querySelectorAll=selector=>selector==='.add-player'&&node.innerHTML.includes('class="add-player"')?[addPlayerSelect]:[];
+   if(id==='match-list')node.querySelectorAll=selector=>{
+     if(selector==='.add-player'&&node.innerHTML.includes('class="add-player"'))return [addPlayerSelect];
+     if(selector==='[data-act]'&&node.innerHTML.includes('aria-label="Remove Alex &amp; Sam"'))return [removePlayerButton];
+     return [];
+   };
    nodes.set(id,node);
  }return nodes.get(id);};
  let user={id:userId,email,email_confirmed_at:'2026-01-01',is_anonymous:false};
@@ -16,7 +21,7 @@ async function boot({session,profile,groups=[],matches=[],members=[],clubs=[],co
  let savedProfile=profile&&!rawProfile?{user_id:user.id,email:user.email,...profile}:profile;
  const client={auth:{getSession:async()=>({data:{session:session?{user}:null}}),getUser:async()=>({data:{user}}),onAuthStateChange(fn){authCallback=fn;}},rpc:async(fn,args)=>{calls.push(fn);requests.push({fn,args});if(fn==='register_my_padel_profile'){if(args.p_expected_email!==user.email||args.p_expected_user_id!==user.id)return {error:new Error('Account changed')};savedProfile=savedProfile||registrationProfile||{user_id:user.id,email:user.email,display_name:registrationName};return {data:savedProfile};}if(fn==='delete_padel_group'){if(deleteError)return {error:new Error(deleteError)};activeGroups=activeGroups.filter(g=>g.group_id!==args.p_group_id);return {data:null};}if(offline&&fn==='get_padel_board')return {error:new Error('Offline')};if(removed&&fn==='get_padel_board')return {error:new Error('You are not a member of this group')};return {data:({get_my_padel_profile:savedProfile,get_my_padel_groups:activeGroups,get_my_padel_group:groups[0],get_padel_board:{matches,revision,dashboard:args?.p_known_revision===revision?null:{members,clubs}}})[fn]};}};
  const ctx={window:{addEventListener:(event,fn)=>{if(event==='focus')focus=fn;},PADEL_CONFIG:{SUPABASE_URL:'https://pkyiwwolgtdqvekgndyt.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_dT6lsQRphpUtxGelUpF1Ow_0Mu19oAP'},supabase:{createClient:()=>client}},document:{addEventListener:(event,fn)=>{if(event==='visibilitychange')visibility=fn;},getElementById:get,querySelectorAll:()=>[],querySelector:()=>element()},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{search:'',href:'https://ar-db.github.io/padel-connect/'},history:{replaceState(){}},URL,URLSearchParams,Intl,Date:TestDate,console:{...console,error(){},warn(){}},confirm:msg=>{confirmations.push(msg);return confirmDelete;},setTimeout:(fn,delay)=>delay===0?setTimeout(fn,0):0,clearTimeout(){},setInterval:(fn,delay)=>{intervals.set(delay,fn);return delay;},clearInterval:id=>intervals.delete(id)};
- vm.runInNewContext(source,ctx);await new Promise(r=>setImmediate(r));return {get,addPlayerSelect,calls,requests,confirmations,storage,setClock(value){clock=Date.parse(value);},setOffline(value){offline=value;},addClub(club){clubs.push(club);revision++;},setHidden(value){ctx.document.hidden=value;},async tick(delay=60_000){intervals.get(delay)();await new Promise(r=>setImmediate(r));},async resume(){visibility();await new Promise(r=>setImmediate(r));},async focus(){focus();await new Promise(r=>setImmediate(r));},async switchAccount(next,profile){user=next;savedProfile=profile;authCallback("SIGNED_IN",{user});await new Promise(r=>setTimeout(r,20));},removeExternally(){removed=true;activeGroups=[];}};
+ vm.runInNewContext(source,ctx);await new Promise(r=>setImmediate(r));return {get,addPlayerSelect,removePlayerButton,calls,requests,confirmations,storage,setClock(value){clock=Date.parse(value);},setOffline(value){offline=value;},addClub(club){clubs.push(club);revision++;},setHidden(value){ctx.document.hidden=value;},async tick(delay=60_000){intervals.get(delay)();await new Promise(r=>setImmediate(r));},async resume(){visibility();await new Promise(r=>setImmediate(r));},async focus(){focus();await new Promise(r=>setImmediate(r));},async switchAccount(next,profile){user=next;savedProfile=profile;authCallback("SIGNED_IN",{user});await new Promise(r=>setTimeout(r,20));},removeExternally(){removed=true;activeGroups=[];}};
 }
 (async()=>{
  let r=await boot({session:false});assert.equal(r.get('auth-panel').classList.hidden,false);assert.deepEqual(r.calls,[]);
@@ -44,6 +49,20 @@ async function boot({session,profile,groups=[],matches=[],members=[],clubs=[],co
    const viewer=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[{...match,...overrides}],members});
    assert.doesNotMatch(viewer.get('match-list').innerHTML,/class="add-player"/);
  }
+
+ const occupiedMatch={...match,players:[...match.players,{slot:2,member_id:'other',display_name:'Alex & Sam'}]};
+ const admin=await boot({session:true,profile:{display_name:'Creator'},groups:[group],matches:[occupiedMatch],members});
+ const [card,options]=admin.get('match-list').innerHTML.split('<details class="match-options"');
+ assert.match(card,/class="you-label">You<\/small><button type="button" class="slot-remove"/);
+ assert.match(card,/class="slot-remove"[^>]+aria-label="Remove Alex &amp; Sam"/);
+ assert.doesNotMatch(options,/slot-remove|add-player/);
+ admin.removePlayerButton.onclick();
+ await new Promise(resolve=>setImmediate(resolve));
+ const removeRequest=admin.requests.find(request=>request.fn==='change_padel_match_player');
+ assert.equal(removeRequest.args.p_action,'leave');
+ assert.equal(removeRequest.args.p_member_id,'other');
+ const player=await boot({session:true,profile:{display_name:'Creator'},groups:[{...group,is_admin:false}],matches:[{...occupiedMatch,can_manage:false}],members});
+ assert.doesNotMatch(player.get('match-list').innerHTML,/aria-label="Remove Alex &amp; Sam"/);
 
  r.calls.length=0;
  await r.tick(15_000);

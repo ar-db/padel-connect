@@ -140,22 +140,31 @@
     const html=state.matches.map((m,i)=>{
       const players=m.players||[],me=players.find(p=>p.member_id===state.member.id),empty=[1,2,3,4].filter(n=>!players.some(p=>p.slot===n));
       const teamName=n=>`Team ${n<3?'A':'B'} · Player ${n%2?1:2}`;
+      const available=m.can_manage&&!m.registration_closed&&empty.length
+        ?state.members.filter(member=>member.id!==state.member.id&&!players.some(player=>player.member_id===member.id))
+        :[];
+      const addOptions=available.length
+        ?(me?'':`<option value="${esc(state.member.id)}">Join as yourself</option>`)+available.map(member=>`<option value="${esc(member.id)}">${esc(member.display_name)}</option>`).join('')
+        :'';
       const slot=n=>{
         const p=players.find(x=>x.slot===n);
-        if(p)return `<div class="match-player occupied" aria-label="${teamName(n)}: ${esc(p.display_name)}${p.member_id===state.member.id?', you':''}"><span class="avatar" aria-hidden="true">${esc(p.display_name.slice(0,2).toUpperCase())}</span><strong>${esc(p.display_name)}</strong>${p.member_id===state.member.id?'<small class="you-label">You</small>':''}</div>`;
+        if(p){
+          const own=p.member_id===state.member.id;
+          const remove=m.can_manage||own
+            ?`<button type="button" class="slot-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${own?'Leave match':'Remove '+esc(p.display_name)}"><span aria-hidden="true">−</span></button>`
+            :'';
+          return `<div class="match-player occupied" aria-label="${teamName(n)}: ${esc(p.display_name)}${own?', you':''}"><span class="avatar" aria-hidden="true">${esc(p.display_name.slice(0,2).toUpperCase())}</span><strong>${esc(p.display_name)}</strong>${own?'<small class="you-label">You</small>':''}${remove}</div>`;
+        }
+        if(addOptions)return `<select class="add-player" data-index="${i}" data-slot="${n}" aria-label="Add player · ${teamName(n)}"><option value="">+ Add player</option>${addOptions}</select>`;
         const text=m.registration_closed?'Closed':me?'Open spot':'Join';
         return `<button type="button" class="match-player vacant" data-act="join" data-index="${i}" data-slot="${n}" aria-label="${text} · ${teamName(n)}" ${me||m.registration_closed?'disabled':''}><span class="empty-avatar" aria-hidden="true">${m.registration_closed?'–':'+'}</span><strong>${text}</strong><small aria-hidden="true">${n%2?1:2}</small></button>`;
       };
       const label=players.length===4?'4/4 · Full':m.registration_closed?`${players.length}/4 · Closed`:`${players.length}/4 · ${4-players.length} ${4-players.length===1?'spot':'spots'} left`;
-      const playerControls=players.filter(p=>m.can_manage||p.member_id===state.member.id).map(p=>`<div class="player-management"><div class="managed-player"><strong>${esc(p.display_name)}</strong><small>${teamName(p.slot)}</small></div><button type="button" class="secondary-button player-remove" data-act="leave" data-index="${i}" data-player="${esc(p.member_id)}" aria-label="${p.member_id===state.member.id?'Leave match':'Remove '+esc(p.display_name)}">${p.member_id===state.member.id?'Leave':'Remove'}</button>${empty.length&&(!m.registration_closed||m.can_manage)?`<select class="move-player" aria-label="Move ${esc(p.display_name)}" data-index="${i}" data-player="${esc(p.member_id)}"><option value="">Move to…</option>${empty.map(n=>`<option value="${n}">${teamName(n)}</option>`).join('')}</select>`:''}</div>`).join('');
-      const available=m.can_manage&&!m.registration_closed&&empty.length
-        ?state.members.filter(member=>member.id!==state.member.id&&!players.some(player=>player.member_id===member.id))
-        :[];
-      const addControls=available.length?empty.map(n=>`<label class="add-player-slot">${teamName(n)}<select class="add-player" data-index="${i}" data-slot="${n}"><option value="">Add player…</option>${available.map(member=>`<option value="${esc(member.id)}">${esc(member.display_name)}</option>`).join('')}</select></label>`).join(''):'';
+      const moveControls=empty.length?players.filter(p=>m.can_manage||(!m.registration_closed&&p.member_id===state.member.id)).map(p=>`<div class="player-management"><div class="managed-player"><strong>${esc(p.display_name)}</strong><small>${teamName(p.slot)}</small></div><select class="move-player" aria-label="Move ${esc(p.display_name)}" data-index="${i}" data-player="${esc(p.member_id)}"><option value="">Move to…</option>${empty.map(n=>`<option value="${n}">${teamName(n)}</option>`).join('')}</select></div>`).join(''):'';
       const management=m.can_manage?`<div class="match-management"><button type="button" class="secondary-button" data-act="edit" data-index="${i}">Edit match</button><button type="button" class="secondary-button" data-act="${m.registration_closed?'open':'close'}" data-index="${i}">${m.registration_closed?'Reopen':'Close sign-up'}</button><button type="button" class="remove-member-button" data-act="cancel" data-index="${i}">Cancel match</button></div>`:'';
       const booked=m.court_booked===true&&!isAnyClub(m.location);
       const courtControl=m.can_manage&&!isAnyClub(m.location)?`<button type="button" class="court-toggle ${booked?'is-booked':''}" data-act="court" data-index="${i}" aria-label="Court booked at ${esc(m.location)}" aria-pressed="${booked}" title="${booked?'Clear court confirmation':'Confirm court booking and notify players'}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':'Mark booked'}</span></button>`:`<span class="court-readonly ${booked?'is-booked':''}"><span class="court-chip"><span aria-hidden="true" class="court-dot">${booked?'✓':''}</span>${booked?'Booked!':isAnyClub(m.location)?'Club pending':'Not booked'}</span></span>`;
-      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${playerControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${addControls}${playerControls}${management}</div></details>`:''}</div></article>`;
+      return `<article class="match-card"><div class="match-top"><div><div class="match-date">${esc(formatDate(m.match_date))}</div><h4>${esc(timeLabel(m.start_time,m.duration))} <small>· ${m.duration} min</small></h4></div><span class="match-status ${players.length===4?'full':m.registration_closed?'closed':'open'}">${label}</span></div><div class="court-row"><p class="match-location">${esc(locationLabel(m.location))}</p>${courtControl}</div><div class="match-teams"><div class="team"><div class="team-label">TEAM A</div><div class="team-players">${slot(1)}${slot(2)}</div></div><div class="vs" aria-hidden="true">VS</div><div class="team"><div class="team-label">TEAM B</div><div class="team-players">${slot(3)}${slot(4)}</div></div></div><div class="match-actions"><button type="button" class="secondary-button share-match" data-act="share" data-index="${i}">WhatsApp ↗</button>${moveControls||management?`<details class="match-options" data-match="${esc(m.id)}"${expanded.has(String(m.id))?' open':''}><summary>Match options</summary><div class="options-content">${moveControls}${management}</div></details>`:''}</div></article>`;
     }).join('')||'<div class="empty-matches"><strong>No upcoming matches</strong><p>Create a new match for your crew.</p></div>';
     // Keep open controls and keyboard focus intact on unchanged polling responses.
     const signature=html.replace(/(<details class="match-options" data-match="[^"]*") open>/g,'$1>');
@@ -167,7 +176,7 @@
       const member=select.value,match=state.matches[Number(select.dataset.index)];
       if(!member||!match)return;
       run(select,async()=>{
-        try{await matchAction(match,'join',Number(select.dataset.slot),member);}
+        try{await matchAction(match,'join',Number(select.dataset.slot),member===state.member.id?null:member);}
         finally{select.value='';}
       });
     });
