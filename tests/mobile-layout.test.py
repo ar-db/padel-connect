@@ -98,11 +98,17 @@ with sync_playwright() as pw:
                     page.mouse.down()
                     page.mouse.move(tx,ty,steps=6)
                 assert 'drag-target' in target.get_attribute('class')
+                preview=board.locator('.drag-preview')
+                assert preview.locator('strong').inner_text()==source.inner_text()
+                assert preview.locator('.drag-preview-action').inner_text()==('Swap here' if target_slot==3 else 'Move here')
+                assert 0<float(preview.evaluate('(el) => getComputedStyle(el).opacity'))<1
                 if width==390:
                     cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
                     cdp.detach()
                 else:
                     page.mouse.up()
+                assert preview.count()==0
+                assert board.locator('.drag-source, .drag-target').count()==0
                 if target_slot==3:
                     page.wait_for_function("window.rpcCalls.some(c=>c.fn==='swap_padel_match_players' && c.args.p_from_slot===1 && c.args.p_to_slot===3 && c.args.p_member_id==='m' && c.args.p_other_member_id==='other')")
                 else:

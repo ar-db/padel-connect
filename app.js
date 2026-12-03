@@ -194,12 +194,14 @@
     const finish=()=>{
       drag.source.classList.remove('drag-source');
       drag.target?.classList.remove('drag-target');
+      drag.preview?.remove();
       drag=null;
     };
     board.onpointerdown=event=>{
-      const handle=event.target.closest('.drag-player');
-      if(!handle||event.button!==0||drag)return;
-      const match=state.matches[Number(board.dataset.index)],source=handle.closest('[data-position]');
+      if(event.button!==0||drag||event.target.closest('button'))return;
+      const source=event.target.closest('.occupied');
+      if(!source?.querySelector('.drag-player'))return;
+      const match=state.matches[Number(board.dataset.index)];
       const player=match?.players?.find(p=>p.slot===Number(source.dataset.position));
       if(!player)return;
       drag={id:event.pointerId,match,source,player,x:event.clientX,y:event.clientY,target:null,active:false};
@@ -208,11 +210,35 @@
     board.onpointermove=event=>{
       if(drag?.id!==event.pointerId)return;
       if(!drag.active&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
-      drag.active=true;
-      drag.source.classList.add('drag-source');
-      drag.target?.classList.remove('drag-target');
-      drag.target=targetAt(event);
-      drag.target?.classList.add('drag-target');
+      if(!drag.active){
+        const preview=document.createElement('div');
+        preview.className='match-player occupied drag-preview';
+        preview.setAttribute('aria-hidden','true');
+        preview.style.width=drag.source.getBoundingClientRect().width+'px';
+        const name=document.createElement('strong');
+        name.textContent=drag.player.display_name;
+        const action=document.createElement('span');
+        action.className='drag-preview-action';
+        preview.append(drag.source.querySelector('.avatar').cloneNode(true),name,action);
+        board.append(preview);
+        drag.preview=preview;
+        drag.action=action;
+        drag.active=true;
+        drag.source.classList.add('drag-source');
+      }
+      const previewWidth=drag.preview.offsetWidth;
+      const left=Math.max(4,Math.min(event.clientX-previewWidth/2,document.documentElement.clientWidth-previewWidth-4));
+      const top=event.clientY>=drag.preview.offsetHeight+16
+        ?event.clientY-drag.preview.offsetHeight-12
+        :event.clientY+16;
+      drag.preview.style.transform=`translate(${left}px,${top}px)`;
+      const target=targetAt(event);
+      if(target!==drag.target){
+        drag.target?.classList.remove('drag-target');
+        drag.target=target;
+        target?.classList.add('drag-target');
+        drag.action.textContent=target?(target.classList.contains('occupied')?'Swap here':'Move here'):'';
+      }
     };
     board.onpointerup=event=>{
       if(drag?.id!==event.pointerId)return;
@@ -220,7 +246,7 @@
       finish();
       if(target)run(null,()=>switchPlayer(match,player.member_id,Number(target.dataset.position)));
     };
-    board.onlostpointercapture=event=>{if(drag?.id===event.pointerId)finish();};
+    board.onpointercancel=board.onlostpointercapture=event=>{if(drag?.id===event.pointerId)finish();};
   }
   async function switchPlayer(match,member,slot){
     const from=match.players.find(player=>player.member_id===member);

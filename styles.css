@@ -289,7 +289,17 @@ body{font-family:"DM Sans",system-ui,sans-serif}
 .slot-remove:disabled{opacity:.55;cursor:wait}
 .slot-remove:focus-visible,.add-player:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 @media(max-width:600px){.add-player{font-size:16px}}
-.drag-player{cursor:grab;touch-action:none;user-select:none}
-.drag-source .drag-player{cursor:grabbing}
-.match-teams .drag-source{opacity:.55}
-.match-teams .drag-target{outline:2px solid var(--green);outline-offset:-2px;background:#dceee0}
+.match-player:has(.drag-player){cursor:grab;touch-action:none;user-select:none}
+.match-teams .match-player.drag-source{cursor:grabbing;opacity:.5;border-style:dashed}
+.match-teams [data-position].drag-target{
+  outline:2px solid var(--green);outline-offset:-2px;background:#cbe9d2
+}
+.match-player.occupied.drag-preview{
+  position:fixed;inset:0 auto auto 0;z-index:9;pointer-events:none;
+  background:#edf7ef;border-color:#79a98a;box-shadow:0 6px 18px #102b2538;opacity:.84
+}
+.drag-preview-action{
+  position:absolute;top:-8px;right:4px;padding:2px 6px;border-radius:8px;
+  background:var(--green);color:white;font-size:10px;font-weight:700;white-space:nowrap
+}
+.drag-preview-action:empty{display:none}
